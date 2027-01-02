@@ -499,7 +499,7 @@ def combine_process(files,
         ext = int(ext)
         header = fits.getheader(files_list[0], ext=ext)
         data_array = []
-        var_array = []
+        var_array = [] if varext is not None else None
         for fname in files_list:
             data = fits.getdata(fname, ext=ext)
             data_array.append(data)
