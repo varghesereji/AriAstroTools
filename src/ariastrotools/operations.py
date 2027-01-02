@@ -140,8 +140,7 @@ def combine_data(dataarr, var=None, method='mean',
         return combine_bintable(dataarr, method=method)
 
     if method == 'weightedavg':
-        comb_data, comb_var = weighted_mean_and_variance(dataarr, var)
-        return comb_data, comb_var
+        return weighted_mean_and_variance(dataarr, var, mask=mask)
     dataarr = np.array(dataarr)
     if not np.issubdtype(dataarr.dtype, np.floating):
         dataarr = dataarr.astype(float)
