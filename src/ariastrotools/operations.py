@@ -150,7 +150,7 @@ def combine_data(dataarr, var=None, method='mean',
     # are combined from exactly the same frames.
     bad = ~np.isfinite(dataarr)
     if mask is not None:
-        bad |= np.broadcase_to(np.asarray(mask, dtype=bool), dataarr.shape)
+        bad |= np.broadcast_to(np.asarray(mask, dtype=bool), dataarr.shape)
     dataarr[bad] = np.nan
 
     if method == 'mean':
@@ -165,7 +165,7 @@ def combine_data(dataarr, var=None, method='mean',
 
     # Propagating error, treating median and biweight as mean.
     var = np.asarray(var)
-    if not np.issubtype(var.dtype, np.floating):
+    if not np.issubdtype(var.dtype, np.floating):
         var = var.astype(float)
     var_sum = np.where(bad, var.dtype.type(0), var).sum(axis=0)
     n_valid = (~bad).sum(axis=0).astype(var.dtype)
