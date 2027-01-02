@@ -161,27 +161,18 @@ def combine_data(dataarr, var=None, method='mean',
             comb_data = np.nanmedian(dataarr, axis=0)
         elif method == 'biweight':
             comb_data = biweight_location(dataarr, axis=0)
-    # Propagating error.
-    # Treating the error propagation
-    # as mean for median also.
-    if var is not None:
-        if mask is None:
-            # comb_var = np.sum(var, axis=0) / N**2
-            # Count only the frames that contributed to each pixel, to match
-            # the NaN-ignoring combination of the data.
-            valid = np.isfinite(dataarr)
-            n_valid = valid.sum(axis=0)
-            var_sum = np.where(valid, np.asarray(var), 0.0).sum(axis=0)
-            comb_var = np.full(var_sum.shape, np.nan)
-            np.divide(var_sum, n_valid**2, out=comb_var, where=n_valid > 0)
-            return comb_data, comb_var
-        else:
-            var_ma = np.ma.array(var, mask_full)
-            comb_var = np.ma.sum(var_ma, axis=0) / N**2
-            comb_var = comb_var.filled(np.nan)
-            return comb_data, comb_var
-    return comb_data, None
+    if var is None:
+        return comb_data, None
 
+    # Propagating error, treating median and biweight as mean.
+    var = np.asarray(var)
+    if not np.issubtype(var.dtype, np.floating):
+        var = var.astype(float)
+    var_sum = np.where(bad, var.dtype.type(0), var).sum(axis=0)
+    n_valid = (~bad).sum(axis=0).astype(var.dtype)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        comb_var = var_sum / n_valid ** 2  # 0 / 0 = NaN if no frame is valid
+    return comb_data, comb_var
 
 def weighted_mean_and_variance(values, variances):
     r"""
