@@ -184,7 +184,8 @@ def weighted_mean_and_variance(values, variances, mask=None):
         Measured values (x_i)
     variances : array-like
         Variances of the measurements.
-    mask : badpixel mask
+    mask : array-like of bool, optional
+        True marks values to exclude. Must be broadcastable to `values`.
 
     Returns
     ----------
