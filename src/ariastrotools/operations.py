@@ -143,24 +143,23 @@ def combine_data(dataarr, var=None, method='mean',
         comb_data, comb_var = weighted_mean_and_variance(dataarr, var)
         return comb_data, comb_var
     dataarr = np.array(dataarr)
-    N = dataarr.shape[0]
-    if mask is not None:
-        mask_full = np.broadcast_to(mask, dataarr.shape)
-        dataarr_ma = np.ma.array(dataarr, mask=mask_full)
-        if method == 'mean':
-            comb_data = np.ma.nanmean(dataarr_ma, axis=0).filled(np.nan)
-        elif method == 'median':
-            comb_data = np.ma.nanmedian(dataarr_ma, axis=0).filled(np.nan)
-        elif method == 'biweight':
-            comb_data = biweight_location(dataarr_ma, axis=0).filled(np.nan)
+    if not np.issubdtype(dataarr.dtype, np.floating):
+        dataarr = dataarr.astype(float)
 
-    else:
-        if method == 'mean':
-            comb_data = np.nanmean(dataarr, axis=0)
-        elif method == 'median':
-            comb_data = np.nanmedian(dataarr, axis=0)
-        elif method == 'biweight':
-            comb_data = biweight_location(dataarr, axis=0)
+    # Every excluded value becomes NaN, so that the data and the variance
+    # are combined from exactly the same frames.
+    bad = ~np.isfinite(dataarr)
+    if mask is not None:
+        bad |= np.broadcase_to(np.asarray(mask, dtype=bool), dataarr.shape)
+    dataarr[bad] = np.nan
+
+    if method == 'mean':
+        comb_data = np.nanmean(dataarr, axis=0)
+    elif method == 'median':
+        comb_data = np.nanmedian(dataarr, axis=0)
+    elif method == 'biweight':
+        comb_data = biweight_location(dataarr, axis=0, ignore_nan=True)
+
     if var is None:
         return comb_data, None
 
@@ -173,6 +172,7 @@ def combine_data(dataarr, var=None, method='mean',
     with np.errstate(divide='ignore', invalid='ignore'):
         comb_var = var_sum / n_valid ** 2  # 0 / 0 = NaN if no frame is valid
     return comb_data, comb_var
+
 
 def weighted_mean_and_variance(values, variances):
     r"""
