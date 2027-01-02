@@ -173,7 +173,7 @@ def combine_data(dataarr, var=None, method='mean',
     return comb_data, comb_var
 
 
-def weighted_mean_and_variance(values, variances):
+def weighted_mean_and_variance(values, variances, mask=None):
     r"""
     Compute the weighted mean and variance of the mean,
     given measurements and their variances.
@@ -184,6 +184,7 @@ def weighted_mean_and_variance(values, variances):
         Measured values (x_i)
     variances : array-like
         Variances of the measurements.
+    mask : badpixel mask
 
     Returns
     ----------
@@ -217,9 +218,22 @@ def weighted_mean_and_variance(values, variances):
     if variances is None:
         raise TypeError("variances must be an array-like object")
 
-    weights = 1.0 / variances
-    mean = np.sum(weights * values, axis=0) / np.sum(weights, axis=0)
-    variance_of_mean = 1.0 / np.sum(weights, axis=0)
+    values = np.asarray(values)
+    variances = np.asarray(variances)
+
+    # A value needs finite data and a finite, positive variance to be used.
+    good = np.isfinite(values) & np.isfinite(variances) & (variances > 0)
+    if mask is not None:
+        good &= ~np.broadcase_to(np.asarray(mask, dtype=bool), values.shape)
+
+    # Excluded values get zero weight.
+    weights = np.zeros_like(variances, dtype=np.result_type(variances, 1.0))
+    np.divide(1.0, variances, out=weights, where=good)
+    weight_sum = weights.sum(axis=0)
+
+    with np.errstate(divide='ignore', invalid='ignore'):
+        mean = (weights * np.where(good, values, 0)).sum(axis=0) / weight_sum
+        variance_of_mean = np.where(weight_sum > 0, 1.0 / weight_sum, np.nan)
 
     return mean, variance_of_mean
 
