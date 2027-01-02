@@ -140,43 +140,40 @@ def combine_data(dataarr, var=None, method='mean',
         return combine_bintable(dataarr, method=method)
 
     if method == 'weightedavg':
-        comb_data, comb_var = weighted_mean_and_variance(dataarr, var)
-        return comb_data, comb_var
+        return weighted_mean_and_variance(dataarr, var, mask=mask)
     dataarr = np.array(dataarr)
-    N = dataarr.shape[0]
+    if not np.issubdtype(dataarr.dtype, np.floating):
+        dataarr = dataarr.astype(float)
+
+    # Every excluded value becomes NaN, so that the data and the variance
+    # are combined from exactly the same frames.
+    bad = ~np.isfinite(dataarr)
     if mask is not None:
-        mask_full = np.broadcast_to(mask, dataarr.shape)
-        dataarr_ma = np.ma.array(dataarr, mask=mask_full)
-        if method == 'mean':
-            comb_data = np.ma.nanmean(dataarr_ma, axis=0).filled(np.nan)
-        elif method == 'median':
-            comb_data = np.ma.nanmedian(dataarr_ma, axis=0).filled(np.nan)
-        elif method == 'biweight':
-            comb_data = biweight_location(dataarr_ma, axis=0).filled(np.nan)
+        bad |= np.broadcast_to(np.asarray(mask, dtype=bool), dataarr.shape)
+    dataarr[bad] = np.nan
 
-    else:
-        if method == 'mean':
-            comb_data = np.nanmean(dataarr, axis=0)
-        elif method == 'median':
-            comb_data = np.nanmedian(dataarr, axis=0)
-        elif method == 'biweight':
-            comb_data = biweight_location(dataarr, axis=0)
-    # Propagating error.
-    # Treating the error propagation
-    # as mean for median also.
-    if var is not None:
-        if mask is None:
-            comb_var = np.sum(var, axis=0) / N**2
-            return comb_data, comb_var
-        else:
-            var_ma = np.ma.array(var, mask_full)
-            comb_var = np.ma.sum(var_ma, axis=0) / N**2
-            comb_var = comb_var.filled(np.nan)
-            return comb_data, comb_var
-    return comb_data, None
+    if method == 'mean':
+        comb_data = np.nanmean(dataarr, axis=0)
+    elif method == 'median':
+        comb_data = np.nanmedian(dataarr, axis=0)
+    elif method == 'biweight':
+        comb_data = biweight_location(dataarr, axis=0, ignore_nan=True)
+
+    if var is None:
+        return comb_data, None
+
+    # Propagating error, treating median and biweight as mean.
+    var = np.asarray(var)
+    if not np.issubdtype(var.dtype, np.floating):
+        var = var.astype(float)
+    var_sum = np.where(bad, var.dtype.type(0), var).sum(axis=0)
+    n_valid = (~bad).sum(axis=0).astype(var.dtype)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        comb_var = var_sum / n_valid ** 2  # 0 / 0 = NaN if no frame is valid
+    return comb_data, comb_var
 
 
-def weighted_mean_and_variance(values, variances):
+def weighted_mean_and_variance(values, variances, mask=None):
     r"""
     Compute the weighted mean and variance of the mean,
     given measurements and their variances.
@@ -187,6 +184,7 @@ def weighted_mean_and_variance(values, variances):
         Measured values (x_i)
     variances : array-like
         Variances of the measurements.
+    mask : badpixel mask
 
     Returns
     ----------
@@ -220,9 +218,22 @@ def weighted_mean_and_variance(values, variances):
     if variances is None:
         raise TypeError("variances must be an array-like object")
 
-    weights = 1.0 / variances
-    mean = np.sum(weights * values, axis=0) / np.sum(weights, axis=0)
-    variance_of_mean = 1.0 / np.sum(weights, axis=0)
+    values = np.asarray(values)
+    variances = np.asarray(variances)
+
+    # A value needs finite data and a finite, positive variance to be used.
+    good = np.isfinite(values) & np.isfinite(variances) & (variances > 0)
+    if mask is not None:
+        good &= ~np.broadcast_to(np.asarray(mask, dtype=bool), values.shape)
+
+    # Excluded values get zero weight.
+    weights = np.zeros_like(variances, dtype=np.result_type(variances, 1.0))
+    np.divide(1.0, variances, out=weights, where=good)
+    weight_sum = weights.sum(axis=0)
+
+    with np.errstate(divide='ignore', invalid='ignore'):
+        mean = (weights * np.where(good, values, 0)).sum(axis=0) / weight_sum
+        variance_of_mean = np.where(weight_sum > 0, 1.0 / weight_sum, np.nan)
 
     return mean, variance_of_mean
 

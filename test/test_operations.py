@@ -118,4 +118,14 @@ def test_weighted_mean_in_combine_data():
     assert np.allclose(mean, expected_mean, rtol=1e-6)
     assert np.allclose(var, expected_var, rtol=1e-6)
 
+
+@pytest.mark.parametrize("method", ["mean", "median", "biweight", "weightedavg"])
+@pytest.mark.parametrize("bad", [np.nan, np.inf])
+def test_combine_data_excludes_bad_pixels(method, bad):
+    data = np.array([[1., 2., bad], [3., bad, bad], [5., 6., bad]])
+    mask = np.array([[True, False, False], [False] * 3, [False] * 3])
+    comb, var = combine_data(data, np.ones((3, 3)), method, mask=mask)
+    assert np.allclose(comb, [4., 4., np.nan], equal_nan=True)
+    assert np.allclose(var, [0.5, 0.5, np.nan], equal_nan=True)
+
 # End
