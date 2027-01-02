@@ -5,6 +5,20 @@ from skimage.registration import phase_cross_correlation
 
 from ariastrotools.handle_frame import remove_cosmic_rays
 from ariastrotools.handle_frame import shifting_frame
+from ariastrotools.handle_frame import combine_process
+
+
+def test_combine_process_without_variance(tmp_path):
+    files = []
+    for i in range(3):
+        fname = tmp_path / f"frame{i}.fits"
+        fits.PrimaryHDU(np.full((4, 5), i + 1.0)).writeto(fname)
+        files.append(str(fname))
+
+    output = tmp_path / "combined.fits"
+    combine_process(files, str(output), fluxext=[0], varext=None)
+
+    assert np.allclose(fits.getdata(output, ext=0), 2.0)
 
 
 @pytest.fixture
