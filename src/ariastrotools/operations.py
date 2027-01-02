@@ -224,7 +224,7 @@ def weighted_mean_and_variance(values, variances, mask=None):
     # A value needs finite data and a finite, positive variance to be used.
     good = np.isfinite(values) & np.isfinite(variances) & (variances > 0)
     if mask is not None:
-        good &= ~np.broadcase_to(np.asarray(mask, dtype=bool), values.shape)
+        good &= ~np.broadcast_to(np.asarray(mask, dtype=bool), values.shape)
 
     # Excluded values get zero weight.
     weights = np.zeros_like(variances, dtype=np.result_type(variances, 1.0))
