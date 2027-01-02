@@ -166,7 +166,14 @@ def combine_data(dataarr, var=None, method='mean',
     # as mean for median also.
     if var is not None:
         if mask is None:
-            comb_var = np.sum(var, axis=0) / N**2
+            # comb_var = np.sum(var, axis=0) / N**2
+            # Count only the frames that contributed to each pixel, to match
+            # the NaN-ignoring combination of the data.
+            valid = np.isfinite(dataarr)
+            n_valid = valid.sum(axis=0)
+            var_sum = np.where(valid, np.asarray(var), 0.0).sum(axis=0)
+            comb_var = np.full(var_sum.shape, np.nan)
+            np.divide(var_sum, n_valid**2, out=comb_var, where=n_valid > 0)
             return comb_data, comb_var
         else:
             var_ma = np.ma.array(var, mask_full)
